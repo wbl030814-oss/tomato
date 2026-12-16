@@ -1,6 +1,6 @@
 // オフラインでも開けるようにするサービスワーカー
 // 最新版を優先して読み込み、ネットがないときだけ保存した版を使います
-const CACHE = 'tomato-v2';
+const CACHE = 'tomato-v3';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
