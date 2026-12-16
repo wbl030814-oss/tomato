@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>トマトの集中タイマー</title>
-<meta name="claude:search" content="A Japanese mobile focus-timer app prototype starring cute tomato characters. Pick an activity card (relax, study, work, exercise, chores, creative) by swiping, run a pomodoro countdown, then record body condition and mood with sliders that recolor and reshape the tomato. Includes encouraging feedback screens, a daily reflection card, a mood history, and a weekly calendar of sessions.">
+<meta name="claude:search" content="A Japanese mobile focus-timer app prototype starring cute tomato characters. Pick an activity card (relax, study, work, exercise, chores, creative) by swiping, run a pomodoro countdown while a seedling in a flower pot grows into a full tomato, then record body condition and mood with sliders that recolor and reshape the tomato. Includes encouraging feedback screens, a daily reflection card, a mood history, and a weekly calendar where plans can be added, started or deleted.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Roboto+Slab:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -89,11 +89,15 @@ button:focus-visible,input:focus-visible{outline:3px solid #22B9FD;outline-offse
 <style>
 #s-focus .cb{position:absolute;top:85px;width:48px;height:48px;border-radius:50%;background:var(--c);display:grid;place-items:center}
 #s-focus .cb svg{stroke:var(--k)}
-#fleft{left:0;width:393px;top:178px;text-align:center;font-family:'Roboto Slab',serif;font-weight:800;font-size:46px;color:var(--br)}
+#fleft{left:0;width:393px;cursor:pointer;top:178px;text-align:center;font-family:'Roboto Slab',serif;font-weight:800;font-size:46px;color:var(--br)}
 .fcard{left:40px;top:275px;width:318px;height:333px;border:15px solid var(--c);border-radius:24px;background:#fff;box-shadow:0 12px 30px rgba(0,0,0,.1)}
 .fcard svg{position:absolute;left:14px;top:22px;width:260px;height:260px}
 .bob{animation:bob 1.8s ease-in-out infinite}
 .run{animation:bob .42s ease-in-out infinite}
+.sway{animation:sway 2.4s ease-in-out infinite;transform-box:view-box;transform-origin:100px 172px}
+@keyframes sway{50%{transform:rotate(5deg)}}
+#fscene.pop{animation:pop .5s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.9)}}
 @keyframes bob{50%{transform:translateY(-7px)}}
 #fcancel{left:38px;top:737px;width:320px;height:59px;border-radius:30px;background:var(--c);color:var(--k);display:flex;align-items:center;justify-content:center;gap:14px;font-size:22px;font-weight:900;overflow:hidden;box-shadow:0 8px 20px rgba(0,0,0,.08);touch-action:none}
 #fcancel .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(0,0,0,.16)}
@@ -101,7 +105,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #22B9FD;outline-offse
 </style>
 <button class="cb" style="left:38px" id="fback" aria-label="もどる"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5 3 14l9 9M4 14H25"/></svg></button>
 <button class="cb" style="left:306px" id="fdone" aria-label="完了"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14l7 7L24 6"/></svg></button>
-<div class="abs" id="fleft">25:00</div>
+<button class="abs" id="fleft" aria-label="残り時間（タップでデモ速度）">25:00</button>
 <div class="abs fcard"><svg id="fscene" viewBox="-40 -40 280 280" aria-hidden="true"></svg></div>
 <button class="abs" id="fcancel"><i class="fill"></i><svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="23" cy="23" r="21"/><circle cx="23" cy="23" r="15.5"/><circle cx="23" cy="23" r="8.5"/></svg><span>長押ししてキャンセル</span></button>
 </section>
@@ -214,6 +218,38 @@ button:focus-visible,input:focus-visible{outline:3px solid #22B9FD;outline-offse
 <div class="sheet"><header><h3>すべての感想</h3><button class="x" id="hclose" aria-label="閉じる">×</button></header><ul id="hlist"></ul><button id="hreset">記録をリセット</button></div>
 </div>
 
+<div class="ov" id="padd"><div class="sheet sm">
+<header><h3>予定を追加</h3><button class="x" data-close aria-label="閉じる">×</button></header>
+<p class="fl">カテゴリ</p><div class="chips" id="pcat"></div>
+<p class="fl">内容（なくてもOK）</p><input id="plabel" maxlength="20" placeholder="例：レポート、ランニング" autocomplete="off">
+<p class="fl">開始時間</p><input id="ptime" type="time" step="300">
+<p class="fl">時間</p><div class="chips" id="pdur"></div>
+<button class="big" id="paddgo">追加する</button>
+<button class="link" id="pnow">今すぐ集中する →</button>
+</div></div>
+<div class="ov" id="ptask"><div class="sheet sm">
+<header><h3 id="pttitle"></h3><button class="x" data-close aria-label="閉じる">×</button></header>
+<p class="ptsub" id="ptsub"></p>
+<button class="big" id="ptstart">はじめる</button>
+<button class="big out" id="ptdel">この予定を削除</button>
+</div></div>
+<style>
+.ov{position:absolute;inset:0;z-index:30;background:rgba(60,35,0,.35);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.ov.on{opacity:1;visibility:visible}
+.ov.on .sheet{transform:none}
+.sheet.sm{height:auto;max-height:760px;padding-bottom:36px;overflow-y:auto}
+.fl{font-size:14px;font-weight:900;color:var(--mu);margin:16px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{height:42px;padding:0 15px;border-radius:21px;font-size:15px;font-weight:900;border:3px solid transparent}
+.chips button.on{border-color:#3F2400}
+#pdur button{background:#F3EEE8;color:#5C4326}
+#padd input{width:100%;height:48px;border:1.5px solid #D8CEC2;border-radius:10px;padding:0 14px;font:inherit;font-size:16px;font-weight:700;color:#3F2400;background:#fff;user-select:text;-webkit-user-select:text}
+.big{display:block;width:100%;height:56px;border-radius:28px;background:var(--red);color:#fff;font-size:18px;font-weight:900;margin-top:24px}
+.big.out{background:#fff;color:var(--red);border:2px solid var(--red);margin-top:12px}
+.link{display:block;margin:14px auto 0;font-size:15px;font-weight:900;color:#6E5235;padding:8px}
+.ptsub{font-size:16px;font-weight:700;color:#6E5235;margin-top:4px}
+#pttitle{overflow-wrap:anywhere}
+</style>
 <div id="toast" style="position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:#3F2400;color:#fff;font-size:15px;font-weight:700;padding:10px 22px;border-radius:24px;z-index:40;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap"></div>
 </div>
 
@@ -278,14 +314,14 @@ home(){const {s}=toma('#8AED6B',.45,'smile');return `<path d="M222 10 206 176" s
 function grass(x0,x1,y,hs=1){const row=(off,hk)=>{let d='';for(let x=x0+off,i=0;x<x1;x+=14,i++){const h=(26+(i*37+off)%18)*hk*hs;d+=`M${x-8} ${y}C${x-9} ${y-h*.6} ${x-4} ${y-h} ${x+1} ${y-h}C${x+6} ${y-h} ${x+7} ${y-h*.5} ${x+6} ${y}Z`}return d};
  return `<path d="${row(7,1.15)}" fill="#1F4E0E"/><path d="${row(0,1)}" fill="#5CC13B" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="${x0-8}" y="${y-7}" width="${x1-x0+14}" height="9" rx="4" fill="#5CC13B"/>`}
 const pot=y=>`<path d="M50 ${y+18}H158L148 ${y+86}H64Z" fill="#000" opacity=".15" transform="translate(4 4)"/><path d="M38 ${y}H162L166 ${y+4} 158 ${y+14}H42L34 ${y+4}Z" fill="#7A4500"/><path d="M46 ${y+14}H154L144 ${y+78}Q143 ${y+82} 139 ${y+82}H61Q57 ${y+82} 56 ${y+78}Z" fill="#D08A23"/>`;
-const SCENE={
-sport(){const {s}=toma('#F9473C',.2,'open');return `<g class="run"><path ${K} d="M28 128C14 114 0 116-10 126M180 132C194 140 206 138 214 130M82 188C83 208 76 214 52 214M122 192C142 192 160 196 170 212"/>${s}</g>`},
-relax(){return `<g transform="translate(0 20)"><g class="bob">${toma('#FDDD45',.3,'cat').s}</g></g>`+grass(-20,225,212)},
-home(){return `<g transform="translate(20 22) scale(.8)"><g class="bob">${toma('#8AED6B',.55,'smile').s}</g></g>`+grass(44,162,176,.8)+pot(172)},
-study(){return `<g class="bob"><path d="M100 66C126 66 140 86 136 110 132 130 120 142 118 170H88C86 150 68 140 66 116 64 90 76 66 100 66Z" fill="#22B9FD"/><path ${K} stroke-width="4" d="M94 94v9M110 94v9M99 114h5"/></g>`+grass(44,162,176,.85)+pot(172)},
-work(){return `<g transform="translate(16 16) scale(.85)"><g class="bob">${ART.work()}</g></g>`},
-create(){return `<g transform="translate(16 16) scale(.85)"><g class="bob">${ART.create()}</g></g>`}};
-
+const GB=[0,.15,.4,.65,.92,1],GS=[.55,.7,.75,.85];
+const growStage=p=>p<GB[1]?0:p<GB[2]?1:p<GB[3]?2:p<GB[4]?3:4;
+function growSVG(c,st){
+ if(st===0)return `<g id="gw"><g class="sway"><path d="M100 172V130" stroke="#7BB33A" stroke-width="5" stroke-linecap="round"/><path d="M100 134C92 114 70 110 58 118 66 134 86 138 100 134Z" fill="#B5DA55"/><path d="M100 128C108 106 132 102 144 110 136 128 114 132 100 128Z" fill="#B5DA55"/></g></g>`+grass(44,162,176,.6)+pot(172);
+ if(st===1)return `<g id="gw"><g class="bob"><path d="M100 72C126 72 140 92 136 116 132 136 120 148 118 174H88C86 156 68 146 66 122 64 96 76 72 100 72Z" fill="${c}"/><g transform="translate(100 74) scale(.42)">${LEAF}</g><path ${K} stroke-width="4" d="M104 100v9M118 100v9M108 120h6"/></g></g>`+grass(44,162,176,.85)+pot(172);
+ if(st===2)return `<g id="gw"><g transform="translate(20 22) scale(.8)"><g class="bob">${toma(c,.55,'smile').s}</g></g></g>`+grass(44,162,176,.8)+pot(172);
+ if(st===3)return `<g id="gw"><g transform="translate(0 20)"><g class="bob">${toma(c,.3,'cat').s}</g></g></g>`+grass(-20,225,212);
+ const {s}=toma(c,.2,'open');return star(-14,20,1.3)+star(214,40,1.1)+`<g class="run"><path ${K} d="M28 128C14 114 0 116-10 126M180 132C194 140 206 138 214 130M82 188C83 208 76 214 52 214M122 192C142 192 160 196 170 212"/>${s}</g>`}
 function charG(c,t,f,x,y,sc,back='',front=''){const {s}=toma(c,t,f);return `<g transform="translate(${x} ${y}) scale(${sc})">${back}${s}${front}</g>`}
 const FS={
 mug(c,t){return charG(c,Math.max(t,.6),'smile',128,-6,.72,`<path ${K} d="M30 118C8 126-6 146-12 170"/>`,`<path ${K} d="M150 128C154 160 142 186 120 198"/>`)+
@@ -365,14 +401,20 @@ $('#tback').onclick=()=>go('home');
 $('#tgo').onclick=()=>go('focus');
 
 /* ---- 集中中 ---- */
-function tick(){const left=ses.min*60000-(Date.now()-ses.t0);if(left<=0){finish();return}const s=Math.ceil(left/1000);$('#fleft').textContent=pad(Math.floor(s/60))+':'+pad(s%60)}
+function tick(){const now=Date.now();ses.el+=(now-ses.last)*ses.sp;ses.last=now;const tot=ses.min*60000,left=tot-ses.el;
+ if(left<=0){finish();return}
+ const sec=Math.ceil(left/1000);$('#fleft').textContent=pad(Math.floor(sec/60))+':'+pad(sec%60);
+ const p=ses.el/tot,st=growStage(p);
+ if(st!==ses.st){ses.st=st;const sv=$('#fscene');sv.innerHTML=growSVG(cat(ses.cat).c,st);sv.classList.remove('pop');void sv.getBoundingClientRect();sv.classList.add('pop')}
+ if(st<4){const lp=(p-GB[st])/(GB[st+1]-GB[st]),sc=L(GS[st],1,lp),py=st===3?212:176,gw=$('#gw');if(gw)gw.setAttribute('transform',`translate(100 ${py}) scale(${sc.toFixed(3)}) translate(-100 -${py})`)}}
 ENTER.focus=()=>{const c=cat(ses.cat),scr=$('#s-focus');scr.style.setProperty('--c',c.c);scr.style.setProperty('--k',c.k);
- $('#fscene').innerHTML=SCENE[c.id]();ses.t0=Date.now();clearInterval(ses.timer);tick();ses.timer=setInterval(tick,250)};
+ ses.t0=ses.last=Date.now();ses.el=0;ses.sp=1;ses.st=-1;clearInterval(ses.timer);tick();ses.timer=setInterval(tick,250)};
+$('#fleft').onclick=()=>{ses.sp=ses.sp===1?60:1;toast(ses.sp===1?'ふつうの速さにもどしました':'デモモード：1分が1秒で進みます')};
 function record(min){ses.mins=min;
  if(ses.task&&ses.day){const t=(S.tasks[ses.day]||[]).find(x=>x.id===ses.task);if(t){t.done=true;save();return}}
  const k=dkey(new Date()),arr=S.tasks[k]||(S.tasks[k]=[]),d=new Date(ses.t0);
  arr.push({id:'t'+Math.random().toString(36).slice(2,9),start:pad(d.getHours())+':'+pad(d.getMinutes()),min,cat:ses.cat,label:'',done:true});save()}
-function finish(){if(cur!=='focus')return;clearInterval(ses.timer);record(Math.max(1,Math.round((Date.now()-ses.t0)/60000)));go('mood')}
+function finish(){if(cur!=='focus')return;clearInterval(ses.timer);record(Math.max(1,Math.round(ses.el/60000)));go('mood')}
 $('#fdone').onclick=finish;
 $('#fback').onclick=()=>{clearInterval(ses.timer);go('timer')};
 const cb=$('#fcancel'),fill=$('#fcancel .fill');let hold=0;
@@ -417,12 +459,13 @@ $('#hreset').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.ar
 
 /* ---- カレンダー ---- */
 let selDay=dkey(today);
-const PPM=2.2,H0=8,H1=23,toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+const PPM=2.2;let H0=8,H1=23;const toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
 const dur=m=>m>=60?(m%60?Math.floor(m/60)+'h'+(m%60)+'m':(m/60)+'h'):m+'m';
 function renderWeek(){const base=new Date(today);base.setDate(today.getDate()-today.getDay());const W='日月火水木金土';
  $('#week').innerHTML=[...Array(7)].map((_,i)=>{const d=new Date(base);d.setDate(base.getDate()+i);const k=dkey(d);return `<button data-k="${k}" class="${k===selDay?'sel':''}"><span>${W[i]}</span><b>${d.getDate()}</b></button>`}).join('');
  const sd=new Date(selDay+'T00:00');$('#cdate').textContent=`${sd.getMonth()+1}月${sd.getDate()}日`}
 function renderDay(){const arr=(S.tasks[selDay]||[]).slice().sort((a,b)=>toMin(a.start)-toMin(b.start));
+ H0=Math.min(8,...arr.map(t=>Math.floor(toMin(t.start)/60)));H1=Math.min(24,Math.max(23,...arr.map(t=>Math.ceil((toMin(t.start)+ +t.min)/60))));
  let h='';for(let x=H0;x<=H1;x++)h+=`<span class="hr" style="top:${(x-H0)*60*PPM}px">${pad(x)}:00</span>`;
  h+=arr.map(t=>{const c=cat(t.cat),top=(toMin(t.start)-H0*60)*PPM,ht=Math.max(54,t.min*PPM-8);
   return `<div class="slot" style="top:${top}px;height:${ht}px"><div class="act">はじめる ▶</div><div class="blk${t.done?' done':''}" data-id="${esc(t.id)}" style="background:${c.c};--d:color-mix(in srgb,${c.c} 70%,#5a1e00)"><b>${t.done?'✓ ':''}${esc(t.label)}</b><i>${dur(+t.min)}</i></div></div>`}).join('');
@@ -431,16 +474,36 @@ function renderDay(){const arr=(S.tasks[selDay]||[]).slice().sort((a,b)=>toMin(a
  $('#tlw').scrollTop=arr[0]?Math.max(0,(toMin(arr[0].start)-H0*60)*PPM-10):2*60*PPM-20}
 ENTER.cal=()=>{renderWeek();renderDay();const o=$('#ob3');o.classList.toggle('on',!S.ob.cal);if(!S.ob.cal){S.ob.cal=1;save();setTimeout(()=>o.classList.remove('on'),2600)}};
 $('#week').onclick=e=>{const b=e.target.closest('button');if(b){selDay=b.dataset.k;renderWeek();renderDay()}};
-$('#cplus').onclick=()=>go('home');
+
 const tlw=$('#tlw');let bs=null;
 tlw.addEventListener('pointerdown',e=>{$('#ob3').classList.remove('on');
  const b=e.target.closest('.blk');if(b)bs={b,x:e.clientX,y:e.clientY,dx:0,lock:null}});
 tlw.addEventListener('pointermove',e=>{if(!bs)return;const dx=(e.clientX-bs.x)/SC,dy=(e.clientY-bs.y)/SC;
  if(!bs.lock&&(Math.abs(dx)>8||Math.abs(dy)>8))bs.lock=Math.abs(dx)>Math.abs(dy)?'x':'y';
  if(bs.lock==='x'){bs.dx=Math.min(0,Math.max(-150,dx));bs.b.style.transition='none';bs.b.style.transform=`translateX(${bs.dx}px)`}});
-const bEnd=()=>{if(!bs)return;const {b,dx}=bs;bs=null;b.style.transition='';b.style.transform='';
+const bEnd=()=>{if(!bs)return;const {b,dx,lock}=bs;bs=null;b.style.transition='';b.style.transform='';if(!lock){openTask(b.dataset.id);return}
  if(dx<-80){const t=(S.tasks[selDay]||[]).find(x=>x.id===b.dataset.id);if(!t)return;if(t.done){toast('このタスクは完了しています');return}startFrom(t.cat,+t.min,t.id,selDay);go('timer')}};
 tlw.addEventListener('pointerup',bEnd);tlw.addEventListener('pointercancel',bEnd);
+
+/* 予定の追加・削除 */
+let pc='relax',pd=25,ptId=null;
+function chipsP(){$('#pcat').innerHTML=CATS.map(c=>`<button data-c="${c.id}" class="${c.id===pc?'on':''}" style="background:${c.c};color:${c.k}">${c.n}</button>`).join('');
+ $('#pdur').innerHTML=[15,25,30,45,60].map(m=>`<button data-m="${m}" class="${m===pd?'on':''}">${m}分</button>`).join('')}
+$('#pcat').onclick=e=>{const b=e.target.closest('button');if(b){pc=b.dataset.c;chipsP()}};
+$('#pdur').onclick=e=>{const b=e.target.closest('button');if(b){pd=+b.dataset.m;chipsP()}};
+$('#cplus').onclick=()=>{const n=new Date(),m=Math.ceil((n.getHours()*60+n.getMinutes())/30)*30;
+ $('#ptime').value=selDay===dkey(today)&&m<24*60?pad(Math.floor(m/60))+':'+pad(m%60):'10:00';$('#plabel').value='';chipsP();$('#padd').classList.add('on')};
+$('#paddgo').onclick=()=>{const tm=$('#ptime').value||'10:00';(S.tasks[selDay]||(S.tasks[selDay]=[])).push(mk([tm,pd,pc,$('#plabel').value.trim()]));
+ save();$('#padd').classList.remove('on');renderDay();toast('予定を追加しました')};
+$('#pnow').onclick=()=>{$('#padd').classList.remove('on');go('home')};
+function openTask(id){const t=(S.tasks[selDay]||[]).find(x=>x.id===id);if(!t)return;ptId=id;const c=cat(t.cat),e=toMin(t.start)+ +t.min;
+ $('#pttitle').textContent=t.label||c.n;$('#ptsub').textContent=`${c.n}・${t.start}〜${pad(Math.floor(e/60)%24)}:${pad(e%60)}（${t.min}分）${t.done?'・完了':''}`;
+ const st=$('#ptstart');st.style.display=t.done?'none':'block';st.style.background=c.c;st.style.color=c.k;
+ const d=$('#ptdel');d.dataset.arm='';d.textContent='この予定を削除';$('#ptask').classList.add('on')}
+$('#ptstart').onclick=()=>{const t=(S.tasks[selDay]||[]).find(x=>x.id===ptId);$('#ptask').classList.remove('on');if(t){startFrom(t.cat,+t.min,t.id,selDay);go('timer')}};
+$('#ptdel').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='もう一度タップで削除';return}
+ S.tasks[selDay]=(S.tasks[selDay]||[]).filter(x=>x.id!==ptId);save();$('#ptask').classList.remove('on');renderDay();toast('削除しました')};
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))o.classList.remove('on')}));
 
 go('home');
 }
