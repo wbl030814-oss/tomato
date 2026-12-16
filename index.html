@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="トマト">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>トマトの集中タイマー</title>
+<meta name="claude:search" content="A Japanese mobile focus-timer app prototype starring cute tomato characters. Pick an activity card (relax, study, work, exercise, chores, creative) by swiping, run a pomodoro countdown, then record body condition and mood with sliders that recolor and reshape the tomato. Includes encouraging feedback screens, a daily reflection card, a mood history, and a weekly calendar of sessions.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Roboto+Slab:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--br:#3F2400;--mu:#A89884;--red:#F9473C}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#fff}
+:root[data-theme=dark] body{background:#1d1a16}
+body{font-family:'Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN',sans-serif;color:var(--br);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#stage{position:fixed;left:50%;top:50%;width:393px;height:852px;background:#fff;overflow:hidden;transform-origin:center}
+.scr{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.scr.on{opacity:1;visibility:visible}
+.abs{position:absolute}
+button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid #22B9FD;outline-offset:3px}
+.ob{position:absolute;inset:0;background:rgba(60,35,0,.6);pointer-events:none;opacity:0;transition:opacity .3s;z-index:20;color:#fff}
+.ob.on{opacity:1}
+.ob p{position:absolute;font-size:26px;font-weight:900;white-space:nowrap}
+.ob svg{position:absolute;overflow:visible}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- ホーム：やることを選ぶ -->
+<section class="scr" id="s-home">
+<style>
+.hi{left:47px;top:80px;font-size:42px;font-weight:900;letter-spacing:.03em}
+.sub{left:44px;top:146px;font-size:21px;font-weight:700;color:#6E5235}
+#stack{left:0;top:240px;width:393px;height:470px;touch-action:none}
+.card{position:absolute;left:73px;top:25px;width:248px;height:398px;border-radius:24px;border:12px solid;background:#fff;box-shadow:0 12px 30px rgba(60,40,0,.13);transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s}
+.card .inner{position:absolute;inset:0;border-radius:10px;overflow:hidden}
+.card svg{position:absolute;left:12px;top:44px;width:200px;height:200px}
+.card .lbl{position:absolute;left:35px;top:262px;width:154px;height:55px;border-radius:10px;font-size:22px;font-weight:900;display:grid;place-items:center}
+.pbar{left:30px;top:756px;width:333px;height:4px;border-radius:2px;background:#DCD4CA;overflow:hidden}
+.pbar i{position:absolute;top:0;height:100%;width:30%;border-radius:2px;transition:left .45s,background .45s}
+.calbtn{right:24px;top:86px;width:48px;height:48px;display:grid;place-items:center;border-radius:50%}
+</style>
+<h1 class="abs hi">こんにちは！</h1>
+<p class="abs sub">やることを選んでください。</p>
+<button class="abs calbtn" id="tocal" aria-label="カレンダー"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#6E5235" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="5" width="24" height="22" rx="4"/><path d="M3 12H27M10 2V8M20 2V8"/></svg></button>
+<div class="abs" id="stack"></div>
+<div class="abs pbar"><i></i></div>
+<div class="ob" id="ob1"><p style="left:0;width:393px;text-align:center;top:376px">右にスワイプしてください。</p>
+ <svg style="left:80px;top:430px" width="110" height="40"><path d="M2 30C30 22 60 20 92 24" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M86 10 104 26 82 36Z" fill="#fff"/></svg>
+ <svg class="hand" style="left:64px;top:460px;transform:rotate(25deg)" width="90" height="120"></svg></div>
+<div class="ob" id="ob2"><p style="left:38px;top:182px">下にスワイプしてください。</p>
+ <svg style="left:226px;top:272px" width="40" height="96"><path d="M10 2C18 30 20 56 18 80" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M4 74 20 94 34 72Z" fill="#fff"/></svg>
+ <svg class="hand" style="left:118px;top:262px;transform:rotate(-90deg) scaleX(-1)" width="90" height="120"></svg></div>
+</section>
+
+<!-- タイマー開始 -->
+<section class="scr" id="s-timer">
+<style>
+#pile{position:absolute;inset:0}
+#pile div{position:absolute;animation:fall .8s cubic-bezier(.3,1.3,.6,1) backwards}
+@keyframes fall{from{transform:translateY(-950px)}}
+.tback{left:18px;top:50px;width:48px;height:48px;display:grid;place-items:center;border-radius:50%;z-index:6}
+#tchip{left:0;width:393px;top:140px;text-align:center;z-index:6}
+#tchip span{display:inline-block;padding:4px 18px;border-radius:20px;font-size:16px;font-weight:900}
+#tchip small{display:block;margin-top:10px;font-size:13px;font-weight:700;color:var(--mu)}
+#tnum{left:0;width:393px;top:212px;text-align:center;font-size:108px;font-weight:900;letter-spacing:-2px;color:var(--red);text-shadow:2px 3px 0 rgba(120,20,10,.18);z-index:6;line-height:1.1}
+#tgo{left:101px;top:615px;width:191px;height:68px;border-radius:34px;background:var(--red);color:#fff;font-size:22px;font-weight:900;box-shadow:0 8px 22px rgba(0,0,0,.14);z-index:7}
+</style>
+<button class="abs tback" id="tback" aria-label="もどる"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#A89884" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4 7 13l9 9"/></svg></button>
+<div class="abs" id="tchip"><span></span><small>数字をタップで時間を変更</small></div>
+<button class="abs" id="tnum">25:00</button>
+<div id="pile"></div>
+<button class="abs" id="tgo">集中スタート！</button>
+</section>
+
+<!-- 集中中 -->
+<section class="scr" id="s-focus">
+<style>
+#s-focus .cb{position:absolute;top:85px;width:48px;height:48px;border-radius:50%;background:var(--c);display:grid;place-items:center}
+#s-focus .cb svg{stroke:var(--k)}
+#fleft{left:0;width:393px;top:178px;text-align:center;font-family:'Roboto Slab',serif;font-weight:800;font-size:46px;color:var(--br)}
+.fcard{left:40px;top:275px;width:318px;height:333px;border:15px solid var(--c);border-radius:24px;background:#fff;box-shadow:0 12px 30px rgba(0,0,0,.1)}
+.fcard svg{position:absolute;left:14px;top:22px;width:260px;height:260px}
+.bob{animation:bob 1.8s ease-in-out infinite}
+.run{animation:bob .42s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-7px)}}
+#fcancel{left:38px;top:737px;width:320px;height:59px;border-radius:30px;background:var(--c);color:var(--k);display:flex;align-items:center;justify-content:center;gap:14px;font-size:22px;font-weight:900;overflow:hidden;box-shadow:0 8px 20px rgba(0,0,0,.08);touch-action:none}
+#fcancel .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(0,0,0,.16)}
+#fcancel span,#fcancel svg{position:relative}
+</style>
+<button class="cb" style="left:38px" id="fback" aria-label="もどる"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5 3 14l9 9M4 14H25"/></svg></button>
+<button class="cb" style="left:306px" id="fdone" aria-label="完了"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14l7 7L24 6"/></svg></button>
+<div class="abs" id="fleft">25:00</div>
+<div class="abs fcard"><svg id="fscene" viewBox="-40 -40 280 280" aria-hidden="true"></svg></div>
+<button class="abs" id="fcancel"><i class="fill"></i><svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="23" cy="23" r="21"/><circle cx="23" cy="23" r="15.5"/><circle cx="23" cy="23" r="8.5"/></svg><span>長押ししてキャンセル</span></button>
+</section>
+
+<!-- 感想入力 -->
+<section class="scr" id="s-mood">
+<style>
+.mt1{left:0;width:393px;top:96px;text-align:center;font-size:18px;font-weight:900;color:#7A5A2B}
+.mt2{left:0;width:393px;top:124px;text-align:center;font-size:29px;font-weight:900;line-height:54px;color:#111}
+#mchar{left:60px;top:250px;width:273px;height:287px}
+.rng{position:absolute;left:44px;width:308px;height:36px;-webkit-appearance:none;appearance:none;border-radius:18px;background:var(--tc);margin:0}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 2px 9px rgba(0,0,0,.35);cursor:grab}
+.rng::-moz-range-thumb{width:34px;height:34px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 9px rgba(0,0,0,.35)}
+.rng::-moz-range-track{background:transparent}
+.mlab{left:44px;width:308px;display:flex;justify-content:space-between;font-size:15px;font-weight:700;color:var(--mu)}
+.next{left:173px;top:778px;width:48px;height:48px;border-radius:50%;background:var(--br);display:grid;place-items:center}
+</style>
+<p class="abs mt1">感想</p>
+<h2 class="abs mt2">今の体調と気分を<br>教えてください。</h2>
+<svg class="abs" id="mchar" viewBox="0 -10 200 210" aria-hidden="true"></svg>
+<input class="rng" id="mbody" type="range" min="0" max="100" value="50" style="top:595px;--tc:#F9473C" aria-label="体調">
+<div class="abs mlab" style="top:638px"><span>体調がとてもいい</span><span>体調はまあまあ</span></div>
+<input class="rng" id="mmood" type="range" min="0" max="100" value="50" style="top:683px;--tc:#FDDD45" aria-label="気分">
+<div class="abs mlab" style="top:726px"><span>気分がとてもいい</span><span>気分があまりよくない</span></div>
+<button class="abs next" id="mnext" aria-label="つぎへ"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3V22M5 14l8 8 8-8"/></svg></button>
+</section>
+
+<!-- フィードバック -->
+<section class="scr" id="s-fb">
+<style>
+#fa{left:40px;top:126px;font-size:15px;font-weight:900;color:#111}
+#fb2{left:40px;top:160px;font-size:19px;font-weight:900;color:#111}
+#fc{left:40px;top:198px;font-size:15px;font-weight:900;color:#111}
+#fscene2{left:16px;top:300px;width:360px;height:312px}
+</style>
+<p class="abs" id="fa"></p><p class="abs" id="fb2"></p><p class="abs" id="fc"></p>
+<svg class="abs" id="fscene2" viewBox="0 0 300 260" aria-hidden="true"></svg>
+<button class="abs next" id="fnext" aria-label="つぎへ"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3V22M5 14l8 8 8-8"/></svg></button>
+</section>
+
+<!-- 今日の感想 -->
+<section class="scr" id="s-today">
+<style>
+.tb{top:63px;width:48px;height:48px;border-radius:50%;background:#C8BEB2;display:grid;place-items:center}
+.tt{left:46px;top:160px;font-size:31px;font-weight:900}
+#tcard{left:39px;top:214px;width:318px;height:441px;border:15px solid #FDDD45;border-radius:24px;background:#fff;box-shadow:0 12px 30px rgba(60,40,0,.13)}
+#tmsg{position:absolute;left:24px;top:24px;font-size:16px;font-weight:900;line-height:28px;color:#111}
+#tmsg p:nth-child(2){padding-left:.4em}
+#tscene{position:absolute;left:14px;top:168px;width:260px;height:225px}
+#tall{left:39px;top:707px;width:318px;height:69px;border-radius:35px;font-size:24px;font-weight:900;letter-spacing:.1em}
+</style>
+<button class="abs tb" style="left:45px" id="tdown" aria-label="ホームへ"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#3F2400" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3V22M5 14l8 8 8-8"/></svg></button>
+<button class="abs tb" style="left:313px" id="tok" aria-label="カレンダーへ"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#3F2400" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l7 7L23 5"/></svg></button>
+<h2 class="abs tt">今日の感想</h2>
+<div class="abs" id="tcard"><div id="tmsg"></div><svg id="tscene" viewBox="0 0 300 260" aria-hidden="true"></svg></div>
+<button class="abs" id="tall">すべて</button>
+</section>
+
+<!-- カレンダー -->
+<section class="scr" id="s-cal">
+<style>
+#cdate{left:22px;top:60px;font-size:38px;font-weight:900;color:#5C4326}
+.cmode{left:282px;top:78px;font-size:19px;font-weight:700;color:var(--mu);display:flex;gap:6px;align-items:center}
+.cplus{left:322px;top:60px;width:52px;height:52px;display:grid;place-items:center}
+#week{left:21px;top:124px;width:351px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#week button{height:59px;border:1.5px solid #5C4326;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:#fff}
+#week span{font-size:15px;font-weight:700;color:var(--mu)}
+#week b{font-family:'Roboto Slab',serif;font-size:20px;font-weight:800;color:#5C4326}
+#week .sel{background:var(--red);border-color:var(--red)}
+#week .sel span,#week .sel b{color:#fff}
+#tlw{left:0;top:198px;width:393px;height:654px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
+#tlw::-webkit-scrollbar{display:none}
+#tl{position:relative;margin:18px 0 40px}
+.hr{position:absolute;left:22px;transform:translateY(-4px);font-family:'Roboto Slab',serif;font-weight:800;font-size:15px;color:var(--mu)}
+.slot{position:absolute;left:71px;width:299px;border-radius:7px;background:#F3EEE8;overflow:hidden}
+.act{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-weight:900;font-size:15px;color:var(--red)}
+.blk{position:absolute;inset:0;border-radius:7px;padding:15px 18px;display:flex;justify-content:space-between;align-items:flex-start;touch-action:pan-y;cursor:grab;transition:transform .3s}
+.blk b{font-size:16px;font-weight:900;color:#5A3A12}
+.blk i{font-style:normal;font-family:'Roboto Slab',serif;font-weight:800;font-size:17px;color:var(--d)}
+.blk.done{opacity:.6}
+.none{position:absolute;left:71px;width:299px;text-align:center;font-size:15px;font-weight:700;color:var(--mu);line-height:1.8}
+</style>
+<h2 class="abs" id="cdate"></h2>
+<div class="abs cmode">日<svg width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="#C8BEB2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l7 8 7-8"/></svg></div>
+<button class="abs cplus" id="cplus" aria-label="タスクを追加"><svg width="40" height="40" viewBox="0 0 40 40" stroke="#3F2400" stroke-width="6" stroke-linecap="round"><path d="M20 4V36M4 20H36"/></svg></button>
+<div class="abs" id="week"></div>
+<div class="abs" id="tlw"><div id="tl"></div></div>
+<div class="ob" id="ob3"><p style="left:44px;top:378px">左にスワイプしてください。</p>
+ <svg style="left:232px;top:436px" width="110" height="40"><path d="M104 22C76 14 50 14 20 18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M24 4 4 20 26 30Z" fill="#fff"/></svg>
+ <svg class="hand" style="left:250px;top:462px;transform:rotate(-22deg)" width="90" height="120"></svg></div>
+</section>
+
+<!-- すべての感想 -->
+<div id="hist">
+<style>
+#hist{position:absolute;inset:0;z-index:30;background:rgba(60,35,0,.35);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+#hist.on{opacity:1;visibility:visible}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:640px;background:#fff;border-radius:28px 28px 0 0;padding:26px 24px 20px;transform:translateY(40px);transition:transform .35s;display:flex;flex-direction:column}
+#hist.on .sheet{transform:none}
+.sheet header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.sheet h3{font-size:24px;font-weight:900}
+.sheet .x{width:44px;height:44px;border-radius:50%;background:#F3EEE8;font-size:22px;font-weight:900}
+#hlist{list-style:none;overflow-y:auto;flex:1}
+#hlist li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1.5px solid #F0EAE2}
+#hlist small{display:block;font-size:13px;font-weight:700;color:var(--mu)}
+#hlist b{display:block;font-size:15px;font-weight:900;color:#111;margin-top:2px}
+.empty{text-align:center;color:var(--mu);font-weight:700;line-height:1.9;margin-top:120px}
+#hreset{margin-top:10px;font-size:13px;font-weight:700;color:var(--mu);text-decoration:underline;align-self:center;padding:10px}
+</style>
+<div class="sheet"><header><h3>すべての感想</h3><button class="x" id="hclose" aria-label="閉じる">×</button></header><ul id="hlist"></ul><button id="hreset">記録をリセット</button></div>
+</div>
+
+<div id="toast" style="position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:#3F2400;color:#fff;font-size:15px;font-weight:700;padding:10px 22px;border-radius:24px;z-index:40;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap"></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s),L=(a,b,t)=>a+(b-a)*t,pad=n=>String(n).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS=[
+ {id:'relax',n:'リラックス',c:'#FDDD45',k:'#3F2400'},
+ {id:'study',n:'学業',c:'#22B9FD',k:'#3F2400'},
+ {id:'work',n:'仕事',c:'#6E5CE3',k:'#fff'},
+ {id:'sport',n:'運動',c:'#F9473C',k:'#fff'},
+ {id:'home',n:'家事',c:'#8AED6B',k:'#3F2400'},
+ {id:'create',n:'創作',c:'#FDBBD9',k:'#3F2400'}];
+const cat=id=>CATS.find(c=>c.id===id)||CATS[0];
+
+/* 画面サイズに合わせる（393×852 のデザインをそのまま拡大縮小） */
+const stage=$('#stage');let SC=1;
+function fit(){SC=Math.min(innerWidth/393,innerHeight/852);stage.style.transform=`translate(-50%,-50%) scale(${SC})`}
+addEventListener('resize',fit);fit();
+
+/* ---- トマトの描画 ---- */
+let uid=0;
+const K='fill="none" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"';
+function blob(t){const T=L(55,28,t),B=L(190,192,t),a=L(62,34,t),rT=L(178,140,t),rM=L(186,158,t),b=L(62,48,t),H=B-T,R=x=>200-x;
+ return {T,B,H,d:`M100 ${T}C${100+a} ${T} ${rT} ${T+.2*H} ${rM} ${T+.55*H}C${rM} ${T+.86*H} ${100+b} ${B} 100 ${B}C${100-b} ${B} ${R(rM)} ${T+.86*H} ${R(rM)} ${T+.55*H}C${R(rT)} ${T+.2*H} ${100-a} ${T} 100 ${T}Z`}}
+const LEAF='<path fill="#B5DA55" d="M0 3C-22-6-52-9-74-2-86 2-82 10-68 10-44 10-20 7 0 3ZM0 3C22-6 52-9 74-2 86 2 82 10 68 10 44 10 20 7 0 3ZM0 0C-8-10-22-16-42-15-52-14-48-7-40-4-28 0-14-1 0 0ZM0 0C8-10 22-16 42-15 52-14 48-7 40-4 28 0 14-1 0 0Z"/>';
+function face(kind,t,T,H){const e1=L(119,108,t),e2=L(141,128,t),ey=T+.29*H,el=13,my=ey+el+11;let m;
+ if(kind==='open')m=`M${e1-3} ${my}H${e2+3}V${my+3}C${e2+3} ${my+20} ${e1-3} ${my+20} ${e1-3} ${my+3}Z`;
+ else if(kind==='cat'){const c=(e1+e2)/2;m=`M${c-11} ${my}C${c-11} ${my+9} ${c} ${my+9} ${c} ${my}C${c} ${my+9} ${c+11} ${my+9} ${c+11} ${my}`}
+ else if(kind==='flat')m=`M${e1} ${my+4}H${e2}`;
+ else m=`M${e1-3} ${my}C${e1-1} ${my+12} ${e2+1} ${my+12} ${e2+3} ${my}`;
+ return `<g ${K}><path d="M${e1} ${ey}v${el}M${e2} ${ey}v${el}"/><path d="${m}"/></g>`}
+function toma(c,t,f){const b=blob(t);return {b,s:`<path d="${b.d}" transform="translate(4 5)" fill="#000" opacity=".18"/><path d="${b.d}" fill="${c}"/><g transform="translate(100 ${b.T+3}) scale(${L(1,.8,t).toFixed(3)})">${LEAF}</g>${face(f,t,b.T,b.H)}`}}
+const legs=`<path ${K} d="M86 190V224M116 190C118 208 126 220 140 222"/>`;
+const star=(x,y,s,c='#FBE34A')=>`<path transform="translate(${x} ${y}) scale(${s})" fill="${c}" d="M0-14C2-4 4-2 14 0 4 2 2 4 0 14-2 4-4 2-14 0-4-2-2-4 0-14Z"/>`;
+const bfly=(x,y,r,s=1,c='#FDF04F')=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})" fill="${c}"><ellipse cx="-9" cy="-7" rx="10" ry="13" transform="rotate(-25 -9 -7)"/><ellipse cx="9" cy="-7" rx="10" ry="13" transform="rotate(25 9 -7)"/><ellipse cx="-7" cy="10" rx="7" ry="8"/><ellipse cx="7" cy="10" rx="7" ry="8"/></g>`;
+const heart=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" fill="#F2463A" d="M0 7C-15-3-11-17 0-9 11-17 15-3 0 7Z"/>`;
+
+const ART={
+relax(){const {s}=toma('#FDDD45',.12,'cat');return bfly(-12,40,-15)+bfly(214,92,15)+
+ `<path ${K} d="M22 130 2 142"/><g transform="translate(-24 150) rotate(-33)"><path d="M2-22 6-42 18-48" fill="none" stroke="#C8923E" stroke-width="4" stroke-linecap="round"/><path d="M-17-22H17L13 24H-13Z" fill="#fff" stroke="#d6d6d6" stroke-width="3.5"/><path d="M-15.3-2H15.3L13 22H-13Z" fill="#FFE3C4"/>${[[-6,14],[1,17],[7,12],[-3,7],[5,5],[0,11],[-8,6]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.2" fill="#6B4423"/>`).join('')}</g>`+
+ `<path ${K} d="M182 118C214 112 232 126 222 140 216 148 202 152 192 153"/>`+legs+s},
+study(){const {s}=toma('#22B9FD',.32,'flat');return star(196,40,1.5)+star(-10,190,1.1)+legs+
+ `<path ${K} d="M26 132C12 138 4 142-2 146"/><g transform="translate(-14 150) rotate(30)"><rect x="-7" y="-46" width="14" height="66" fill="#7A3A1A" stroke="#1a1a1a" stroke-width="3"/><path d="M-7 20 0 36 7 20Z" fill="#F5D9A8" stroke="#1a1a1a" stroke-width="3" stroke-linejoin="round"/><path d="M-2.5 30 0 36 2.5 30Z" fill="#1a1a1a"/></g>`+
+ s+`<path ${K} d="M176 112C198 122 200 142 186 152"/><g transform="translate(188 160) rotate(-28)"><rect x="-27" y="-19" width="54" height="40" rx="3" fill="#FBE24A" stroke="#E2C42A" stroke-width="2"/></g>`},
+work(){const {s}=toma('#6E5CE3',.12,'smile');return `<path ${K} d="M20 126C4 140-2 160 2 178M180 128C198 138 206 150 210 160"/>`+legs+s+
+ `<path d="M72 150 94 142 99 158ZM128 150 106 142 101 158Z" fill="#fff"/><path d="M95 152H105L108 162 104 204 100 210 96 204 92 162Z" fill="#F7A6CB" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="round"/>`+
+ `<g transform="translate(222 182) rotate(14)"><path d="M-10-18V-27H10V-18" fill="none" stroke="#1a1a1a" stroke-width="3.5"/><rect x="-27" y="-18" width="54" height="40" rx="4" fill="#7B5B3A" stroke="#1a1a1a" stroke-width="3.5"/><rect x="-5" y="-4" width="10" height="9" rx="1" fill="#fff"/></g>`},
+create(){const {s}=toma('#FDBBD9',.6,'smile');return heart(-6,30,1.7)+heart(214,74,1.5)+legs+
+ `<g transform="translate(200 138) rotate(-22)"><rect x="-36" y="-46" width="72" height="92" fill="#E9E9E9" stroke="#bdbdbd" stroke-width="2"/>${bfly(4,0,10,.8,'#3BA9F5')}</g>`+
+ s+`<path ${K} d="M162 122C176 120 184 128 180 138"/><g transform="translate(36 140) rotate(-28)"><rect x="-4.5" y="-60" width="9" height="86" rx="3" fill="#7A3A1A" stroke="#1a1a1a" stroke-width="2.5"/><path d="M-4.5 26 0 40 4.5 26Z" fill="#3BA9F5"/></g><path ${K} d="M58 118C34 128 30 160 44 178"/>`},
+sport(){const {b,s}=toma('#F9473C',.08,'open');const id='cb'+(uid++),y=b.T+b.H*.16;
+ return `<path ${K} d="M86 190V226M118 190V226"/>`+s+
+ `<clipPath id="${id}"><path d="${b.d}"/></clipPath><rect x="0" y="${y}" width="200" height="17" fill="#FFF8B5" clip-path="url(#${id})"/><path d="M8 ${y+3} -2 ${y+12} 8 ${y+17}Z" fill="#FFF8B5"/>`+
+ `<ellipse cx="-23" cy="16" rx="25" ry="40" fill="#000" opacity=".15"/><ellipse cx="-26" cy="12" rx="25" ry="40" fill="#FFF8B5"/><ellipse cx="231" cy="8" rx="27" ry="42" fill="#000" opacity=".15"/><ellipse cx="228" cy="4" rx="27" ry="42" fill="#FFF8B5"/><path d="M-26 12 228 4" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/>`+
+ `<path ${K} d="M44 34C18 52 6 86 12 124M154 30C180 44 190 82 164 116"/>`},
+home(){const {s}=toma('#8AED6B',.45,'smile');return `<path d="M222 10 206 176" stroke="#d9d9d9" stroke-width="5"/><g transform="translate(206 190) rotate(-14)"><path d="M-30-16 22-8 26 18-24 22Z" fill="#6B4C2E" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></g>`+
+ legs+`<path ${K} d="M30 122C14 130 4 134-6 136"/><g transform="translate(-14 112) rotate(-14)"><rect x="-3.5" y="-96" width="7" height="150" fill="#6B4C2E"/><path d="M-24 52H24L20 74H-20Z" fill="#F5E6C0" stroke="#6B4C2E" stroke-width="3" stroke-linejoin="round"/></g>`+
+ s+`<path ${K} d="M172 120C194 118 206 126 210 140"/>`}};
+
+function grass(x0,x1,y,hs=1){const row=(off,hk)=>{let d='';for(let x=x0+off,i=0;x<x1;x+=14,i++){const h=(26+(i*37+off)%18)*hk*hs;d+=`M${x-8} ${y}C${x-9} ${y-h*.6} ${x-4} ${y-h} ${x+1} ${y-h}C${x+6} ${y-h} ${x+7} ${y-h*.5} ${x+6} ${y}Z`}return d};
+ return `<path d="${row(7,1.15)}" fill="#1F4E0E"/><path d="${row(0,1)}" fill="#5CC13B" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="${x0-8}" y="${y-7}" width="${x1-x0+14}" height="9" rx="4" fill="#5CC13B"/>`}
+const pot=y=>`<path d="M50 ${y+18}H158L148 ${y+86}H64Z" fill="#000" opacity=".15" transform="translate(4 4)"/><path d="M38 ${y}H162L166 ${y+4} 158 ${y+14}H42L34 ${y+4}Z" fill="#7A4500"/><path d="M46 ${y+14}H154L144 ${y+78}Q143 ${y+82} 139 ${y+82}H61Q57 ${y+82} 56 ${y+78}Z" fill="#D08A23"/>`;
+const SCENE={
+sport(){const {s}=toma('#F9473C',.2,'open');return `<g class="run"><path ${K} d="M28 128C14 114 0 116-10 126M180 132C194 140 206 138 214 130M82 188C83 208 76 214 52 214M122 192C142 192 160 196 170 212"/>${s}</g>`},
+relax(){return `<g transform="translate(0 20)"><g class="bob">${toma('#FDDD45',.3,'cat').s}</g></g>`+grass(-20,225,212)},
+home(){return `<g transform="translate(20 22) scale(.8)"><g class="bob">${toma('#8AED6B',.55,'smile').s}</g></g>`+grass(44,162,176,.8)+pot(172)},
+study(){return `<g class="bob"><path d="M100 66C126 66 140 86 136 110 132 130 120 142 118 170H88C86 150 68 140 66 116 64 90 76 66 100 66Z" fill="#22B9FD"/><path ${K} stroke-width="4" d="M94 94v9M110 94v9M99 114h5"/></g>`+grass(44,162,176,.85)+pot(172)},
+work(){return `<g transform="translate(16 16) scale(.85)"><g class="bob">${ART.work()}</g></g>`},
+create(){return `<g transform="translate(16 16) scale(.85)"><g class="bob">${ART.create()}</g></g>`}};
+
+function charG(c,t,f,x,y,sc,back='',front=''){const {s}=toma(c,t,f);return `<g transform="translate(${x} ${y}) scale(${sc})">${back}${s}${front}</g>`}
+const FS={
+mug(c,t){return charG(c,Math.max(t,.6),'smile',128,-6,.72,`<path ${K} d="M30 118C8 126-6 146-12 170"/>`,`<path ${K} d="M150 128C154 160 142 186 120 198"/>`)+
+ `<path d="M246 120C270 100 292 112 294 146 296 196 270 236 240 246" fill="none" stroke="#1a1a1a" stroke-width="4"/><path d="M30 152C32 196 36 222 48 238 66 254 96 258 136 258 176 258 204 252 222 236 232 220 238 196 242 152Z" fill="#FDDD45" stroke="#1a1a1a" stroke-width="4" stroke-linejoin="round"/><ellipse cx="136" cy="152" rx="106" ry="62" fill="#F4F4F4" stroke="#1a1a1a" stroke-width="4"/><ellipse cx="136" cy="166" rx="90" ry="44" fill="#B9E2F7"/>`},
+cake(c,t){return charG(c,Math.max(t,.55),'smile',80,28,.72,`<path ${K} d="M30 112C10 124 4 150 12 170M172 108C192 120 196 146 188 164"/>`)+
+ `<path d="M24 186 184 160 280 186V192H24Z" fill="#FEF3A0" stroke="#1a1a1a" stroke-width="4" stroke-linejoin="round"/><rect x="24" y="192" width="256" height="22" fill="#E6C886" stroke="#1a1a1a" stroke-width="4"/><rect x="28" y="214" width="248" height="20" fill="#fff"/><path d="M26 214V234M278 214V234" stroke="#1a1a1a" stroke-width="4"/>`+
+ [62,150,238].map(x=>`<path d="M${x-30} 234C${x-22} 216 ${x+22} 216 ${x+30} 234Z" fill="#F87A75" stroke="#1a1a1a" stroke-width="3.5" stroke-linejoin="round"/>`).join('')+
+ `<rect x="29" y="239" width="256" height="20" fill="#000" opacity=".15"/><rect x="24" y="234" width="256" height="22" fill="#E6C886" stroke="#1a1a1a" stroke-width="4"/><path d="M206 130C220 148 232 162 230 180 228 194 216 200 204 199 190 198 182 192 182 180 182 164 194 148 206 130Z" fill="#F87A75" stroke="#1a1a1a" stroke-width="4" stroke-linejoin="round"/><path d="M216 160C220 168 218 178 214 186" fill="none" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="round"/>`},
+happy(c,t){return star(40,50,1.6)+star(262,70,1.3)+star(252,200,1)+star(30,190,.9)+
+ [[70,30,'#F87A75',20],[226,36,'#22B9FD',-25],[280,140,'#8AED6B',40],[16,120,'#FDBBD9',-10]].map(([x,y,col,r])=>`<rect x="${x}" y="${y}" width="10" height="16" rx="2" fill="${col}" transform="rotate(${r} ${x} ${y})"/>`).join('')+
+ charG(c,Math.min(t,.4),'open',66,22,.84,`<path ${K} d="M30 110C12 94 6 70 14 48M170 110C188 94 194 70 186 48"/><path ${K} d="M84 188V222M118 188V222"/>`)}};
+
+const HAND='<path d="M36 70V16a8 8 0 0 1 16 0v40M52 50a8 8 0 0 1 16 0v10M68 56a8 8 0 0 1 14 2v26c0 20-12 32-32 32-16 0-26-8-32-20L6 74c-4-8 6-14 12-8l18 18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>';
+document.querySelectorAll('svg.hand').forEach(h=>{h.setAttribute('viewBox','0 0 90 120');h.innerHTML=HAND});
+
+/* ---- データ ---- */
+const KEY='tomato-focus-v1',dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=new Date();
+function mk(a){return {id:'t'+Math.random().toString(36).slice(2,9),start:a[0],min:a[1],cat:a[2],label:a[3]||'',done:false}}
+function seed(){const t={},base=new Date(today);base.setDate(today.getDate()-today.getDay());
+ const plan=[[1,[['09:30',60,'study','レポート'],['14:00',30,'home','']]],[2,[['10:00',45,'work',''],['16:00',25,'sport','']]],[3,[['11:00',25,'create','スケッチ'],['13:00',45,'study','']]],[5,[['10:30',30,'relax',''],['15:00',60,'create','']]]];
+ for(const [i,arr] of plan){const d=new Date(base);d.setDate(base.getDate()+i);t[dkey(d)]=arr.map(mk)}
+ t[dkey(today)]=[['10:00',45,'relax','デザイン'],['11:00',25,'sport',''],['11:30',60,'sport',''],['13:00',25,'relax',''],['13:40',30,'sport','']].map(mk);
+ return {tasks:t,logs:[],ob:{}}}
+function load(){try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&r.tasks)return r}catch(e){}return seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let S=load();
+
+let cur='',tt=0;
+function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1700)}
+const ENTER={};
+function go(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));cur=id;ENTER[id]&&ENTER[id]()}
+
+/* ---- ホーム ---- */
+let ci=0,busy=false,lastSwipe=0,g=null;
+const stack=$('#stack');
+stack.innerHTML=CATS.map((c,i)=>`<div class="card" data-i="${i}" style="border-color:${c.c}"><div class="inner"><svg viewBox="-40 -40 280 280" aria-hidden="true">${ART[c.id]()}</svg><button class="lbl" data-i="${i}" style="background:${c.c};color:${c.k}">${c.n}</button></div></div>`).join('');
+function place(){const n=CATS.length;
+ stack.querySelectorAll('.card').forEach(el=>{const i=+el.dataset.i;let o=((i-ci)%n+n)%n;if(o>n/2)o-=n;
+  let tf='none',op=1,z=3;if(o===-1){tf='translateX(-67px) scale(.9)';z=2}else if(o===1){tf='translateX(67px) scale(.9)';z=2}else if(o!==0){tf=`translateX(${o<0?-40:40}px) scale(.8)`;op=0;z=1}
+  el.style.transform=tf;el.style.opacity=op;el.style.zIndex=z;el.classList.toggle('cur',o===0);el.querySelector('.lbl').tabIndex=o===0?0:-1});
+ const c=CATS[ci],bar=$('.pbar i');bar.style.left=(ci/(n-1)*70)+'%';bar.style.background=c.c}
+function move(d){ci=(ci+d+CATS.length)%CATS.length;place()}
+let obT=0;
+function homeOb(){const st=S.ob.home||0;$('#ob1').classList.toggle('on',st===0);$('#ob2').classList.toggle('on',st===1);
+ clearTimeout(obT);if(st<2)obT=setTimeout(()=>{S.ob.home=(S.ob.home||0)+1;save();if(cur==='home')homeOb()},2600)}
+function pick(){if(busy)return;busy=true;if((S.ob.home||0)<2){S.ob.home=2;save();homeOb()}
+ const el=stack.querySelector('.card.cur');el.style.transform='translateY(260px) scale(.9)';el.style.opacity=0;
+ setTimeout(()=>{busy=false;startFrom(CATS[ci].id,25,null,null);go('timer');setTimeout(place,400)},380)}
+$('#s-home').addEventListener('pointerdown',()=>{if((S.ob.home||0)<2){S.ob.home=2;save();homeOb()}});
+stack.addEventListener('pointerdown',e=>{if(busy)return;const el=stack.querySelector('.card.cur');g={x:e.clientX,y:e.clientY,el,dx:0,dy:0};el.style.transition='none'});
+addEventListener('pointermove',e=>{if(!g)return;const dx=(e.clientX-g.x)/SC,dy=(e.clientY-g.y)/SC;g.dx=dx;g.dy=dy;
+ if(Math.abs(dx)>Math.abs(dy))g.el.style.transform=`translateX(${dx*.6}px) rotate(${dx*.03}deg)`;else if(dy>0)g.el.style.transform=`translateY(${dy*.7}px)`});
+function endDrag(){if(!g)return;const {dx,dy,el}=g;g=null;el.style.transition='';
+ if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){lastSwipe=Date.now();move(dx>0?-1:1);if((S.ob.home||0)===0){S.ob.home=1;save();homeOb()}}
+ else if(dy>70&&dy>Math.abs(dx)){lastSwipe=Date.now();pick()}
+ else place()}
+addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
+stack.addEventListener('click',e=>{if(Date.now()-lastSwipe<350)return;const card=e.target.closest('.card');if(!card)return;const i=+card.dataset.i;
+ if(i===ci){if(e.target.closest('.lbl'))pick()}else{ci=i;place()}});
+addEventListener('keydown',e=>{if(cur!=='home'||$('#hist').classList.contains('on'))return;if(e.key==='ArrowRight')move(1);else if(e.key==='ArrowLeft')move(-1);else if(e.key==='ArrowDown')pick()});
+$('#tocal').onclick=()=>go('cal');
+ENTER.home=()=>{place();homeOb()};
+
+/* ---- タイマー ---- */
+let ses={cat:'relax',min:25,task:null,day:null,t0:0,timer:0};
+function startFrom(c,min,task,day){clearInterval(ses.timer);ses={cat:c,min,task,day,t0:0,timer:0}}
+const DUR=[15,25,30,45,60];
+const PILE=[[111,335,0,1],[54,438,1,0],[285,423,2,1],[-15,490,2,1],[198,500,0,1],[341,528,1,0],[43,598,2,1],[-15,632,0,1],[251,640,2,1],[320,700,0,1],[38,735,1,0],[217,737,1,0],[142,785,0,1]];
+const PC=['#F9473C','#FDDD45','#8AED6B'];
+const sq=(c,sm)=>`<svg viewBox="0 0 90 108" width="90" height="108"><rect x="0" y="16" width="90" height="90" rx="23" fill="${c}"/><g transform="translate(45 18) scale(.46)">${LEAF}</g><path ${K} stroke-width="4" d="M17 38V49M31 38V49"/><path ${K} stroke-width="4" d="${sm?'M14 56C16 67 31 67 33 56':'M16 61H32'}"/></svg>`;
+function showTime(){$('#tnum').textContent=pad(ses.min)+':00'}
+ENTER.timer=()=>{const c=cat(ses.cat),ch=$('#tchip span');ch.textContent=c.n;ch.style.background=c.c;ch.style.color=c.k;showTime();
+ $('#pile').innerHTML=PILE.map(([x,y,ci2,sm],i)=>`<div style="left:${x}px;top:${y}px;animation-delay:${i*70}ms">${sq(PC[ci2],sm)}</div>`).join('')};
+$('#tnum').onclick=()=>{const i=DUR.indexOf(ses.min);ses.min=DUR[(i+1)%DUR.length];showTime()};
+$('#tback').onclick=()=>go('home');
+$('#tgo').onclick=()=>go('focus');
+
+/* ---- 集中中 ---- */
+function tick(){const left=ses.min*60000-(Date.now()-ses.t0);if(left<=0){finish();return}const s=Math.ceil(left/1000);$('#fleft').textContent=pad(Math.floor(s/60))+':'+pad(s%60)}
+ENTER.focus=()=>{const c=cat(ses.cat),scr=$('#s-focus');scr.style.setProperty('--c',c.c);scr.style.setProperty('--k',c.k);
+ $('#fscene').innerHTML=SCENE[c.id]();ses.t0=Date.now();clearInterval(ses.timer);tick();ses.timer=setInterval(tick,250)};
+function record(min){ses.mins=min;
+ if(ses.task&&ses.day){const t=(S.tasks[ses.day]||[]).find(x=>x.id===ses.task);if(t){t.done=true;save();return}}
+ const k=dkey(new Date()),arr=S.tasks[k]||(S.tasks[k]=[]),d=new Date(ses.t0);
+ arr.push({id:'t'+Math.random().toString(36).slice(2,9),start:pad(d.getHours())+':'+pad(d.getMinutes()),min,cat:ses.cat,label:'',done:true});save()}
+function finish(){if(cur!=='focus')return;clearInterval(ses.timer);record(Math.max(1,Math.round((Date.now()-ses.t0)/60000)));go('mood')}
+$('#fdone').onclick=finish;
+$('#fback').onclick=()=>{clearInterval(ses.timer);go('timer')};
+const cb=$('#fcancel'),fill=$('#fcancel .fill');let hold=0;
+cb.addEventListener('pointerdown',e=>{e.preventDefault();const t0=performance.now();
+ const step=now=>{const p=Math.min(1,(now-t0)/1100);fill.style.width=p*100+'%';if(p<1)hold=requestAnimationFrame(step);else{hold=0;fill.style.width='0';clearInterval(ses.timer);toast('キャンセルしました');go('home')}};hold=requestAnimationFrame(step)});
+const stopHold=()=>{if(hold){cancelAnimationFrame(hold);hold=0;fill.style.width='0'}};
+['pointerup','pointerleave','pointercancel'].forEach(ev=>cb.addEventListener(ev,stopHold));
+cb.addEventListener('click',e=>{if(e.detail===0)toast('長押しでキャンセルできます')});
+
+/* ---- 感想 ---- */
+const mb=$('#mbody'),mm=$('#mmood');
+function bodyCol(v){const [p,q,t]=v<.5?[[249,71,60],[253,221,69],v*2]:[[253,221,69],[138,237,107],(v-.5)*2];return `rgb(${p.map((x,i)=>Math.round(L(x,q[i],t))).join(',')})`}
+function moodDraw(){$('#mchar').innerHTML=toma(bodyCol(mb.value/100),mm.value/100,'smile').s}
+mb.oninput=mm.oninput=moodDraw;
+ENTER.mood=()=>{mb.value=50;mm.value=50;moodDraw()};
+const FB={
+ good:{a:'すごいですね！',b:'今日はいい一日だったんですね。',c:'この調子で、次もいっしょにがんばろう。',sc:'happy',card:['いい感じ！','この気持ちをわすれずに、','次のタスクもたのしもう。'],cs:'happy'},
+ mid:{a:'おつかれさまでした。',b:'今日もよくがんばりましたね。',c:'甘いものでも食べて、ひと休みしましょう。',sc:'cake',card:['おつかれさま！','あたたかいお茶でも飲んで、','ほっとひと息つこう。'],cs:'mug'},
+ bad:{a:'そうなんですね……',b:'今日は少しつらい日だったんですね。',c:'無理しないで、ゆっくり休んでくださいね。',sc:'mug',card:['大丈夫？','少し甘いものでも食べて、','リラックスしよう。'],cs:'cake'}};
+$('#mnext').onclick=()=>{const b=mb.value/100,m=mm.value/100;ses.body=b;ses.mood=m;ses.lv=m<.35?'good':m<.65?'mid':'bad';
+ S.logs.unshift({ts:Date.now(),cat:ses.cat,min:ses.mins||ses.min,body:b,mood:m,lv:ses.lv});save();go('fb')};
+
+/* ---- フィードバック／今日の感想 ---- */
+ENTER.fb=()=>{const F=FB[ses.lv];$('#fa').textContent=F.a;$('#fb2').textContent=F.b;$('#fc').textContent=F.c;$('#fscene2').innerHTML=FS[F.sc](bodyCol(ses.body),ses.mood)};
+$('#fnext').onclick=()=>go('today');
+ENTER.today=()=>{const F=FB[ses.lv],col=bodyCol(ses.body),tall=$('#tall');$('#tcard').style.borderColor=col;tall.style.background=col;tall.style.color=ses.body<.22?'#fff':'#3F2400';
+ $('#tmsg').innerHTML=F.card.map(x=>`<p>${x}</p>`).join('');$('#tscene').innerHTML=FS[F.cs](col,ses.mood)};
+$('#tdown').onclick=()=>go('home');
+$('#tok').onclick=()=>go('cal');
+$('#tall').onclick=openHist;
+
+/* ---- すべての感想 ---- */
+function openHist(){const box=$('#hlist');
+ box.innerHTML=S.logs.length?S.logs.map(l=>{const d=new Date(l.ts),c=cat(l.cat),F=FB[l.lv]||FB.mid;
+  return `<li><svg viewBox="0 5 205 200" width="54" height="54" aria-hidden="true">${toma(bodyCol(l.body),l.mood,l.lv==='good'?'open':l.lv==='bad'?'flat':'smile').s}</svg><div><small>${d.getMonth()+1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}・${esc(c.n)} ${+l.min||0}分</small><b>${esc(F.b)}</b></div></li>`}).join('')
+  :'<p class="empty">まだ記録がありません。<br>タスクを終えると、ここに気持ちが残ります。</p>';
+ $('#hreset').textContent='記録をリセット';$('#hreset').dataset.arm='';$('#hist').classList.add('on')}
+$('#hclose').onclick=()=>$('#hist').classList.remove('on');
+$('#hist').addEventListener('click',e=>{if(e.target.id==='hist')$('#hist').classList.remove('on')});
+$('#hreset').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='もう一度タップでリセット';return}
+ try{localStorage.removeItem(KEY)}catch(er){}S=seed();save();$('#hist').classList.remove('on');ci=0;go('home');toast('リセットしました')};
+
+/* ---- カレンダー ---- */
+let selDay=dkey(today);
+const PPM=2.2,H0=8,H1=23,toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+const dur=m=>m>=60?(m%60?Math.floor(m/60)+'h'+(m%60)+'m':(m/60)+'h'):m+'m';
+function renderWeek(){const base=new Date(today);base.setDate(today.getDate()-today.getDay());const W='日月火水木金土';
+ $('#week').innerHTML=[...Array(7)].map((_,i)=>{const d=new Date(base);d.setDate(base.getDate()+i);const k=dkey(d);return `<button data-k="${k}" class="${k===selDay?'sel':''}"><span>${W[i]}</span><b>${d.getDate()}</b></button>`}).join('');
+ const sd=new Date(selDay+'T00:00');$('#cdate').textContent=`${sd.getMonth()+1}月${sd.getDate()}日`}
+function renderDay(){const arr=(S.tasks[selDay]||[]).slice().sort((a,b)=>toMin(a.start)-toMin(b.start));
+ let h='';for(let x=H0;x<=H1;x++)h+=`<span class="hr" style="top:${(x-H0)*60*PPM}px">${pad(x)}:00</span>`;
+ h+=arr.map(t=>{const c=cat(t.cat),top=(toMin(t.start)-H0*60)*PPM,ht=Math.max(54,t.min*PPM-8);
+  return `<div class="slot" style="top:${top}px;height:${ht}px"><div class="act">はじめる ▶</div><div class="blk${t.done?' done':''}" data-id="${esc(t.id)}" style="background:${c.c};--d:color-mix(in srgb,${c.c} 70%,#5a1e00)"><b>${t.done?'✓ ':''}${esc(t.label)}</b><i>${dur(+t.min)}</i></div></div>`}).join('');
+ if(!arr.length)h+=`<p class="none" style="top:${2*60*PPM}px">予定はまだありません。<br>右上の ＋ から始めよう。</p>`;
+ const tl=$('#tl');tl.innerHTML=h;tl.style.height=((H1-H0)*60*PPM+30)+'px';
+ $('#tlw').scrollTop=arr[0]?Math.max(0,(toMin(arr[0].start)-H0*60)*PPM-10):2*60*PPM-20}
+ENTER.cal=()=>{renderWeek();renderDay();const o=$('#ob3');o.classList.toggle('on',!S.ob.cal);if(!S.ob.cal){S.ob.cal=1;save();setTimeout(()=>o.classList.remove('on'),2600)}};
+$('#week').onclick=e=>{const b=e.target.closest('button');if(b){selDay=b.dataset.k;renderWeek();renderDay()}};
+$('#cplus').onclick=()=>go('home');
+const tlw=$('#tlw');let bs=null;
+tlw.addEventListener('pointerdown',e=>{$('#ob3').classList.remove('on');
+ const b=e.target.closest('.blk');if(b)bs={b,x:e.clientX,y:e.clientY,dx:0,lock:null}});
+tlw.addEventListener('pointermove',e=>{if(!bs)return;const dx=(e.clientX-bs.x)/SC,dy=(e.clientY-bs.y)/SC;
+ if(!bs.lock&&(Math.abs(dx)>8||Math.abs(dy)>8))bs.lock=Math.abs(dx)>Math.abs(dy)?'x':'y';
+ if(bs.lock==='x'){bs.dx=Math.min(0,Math.max(-150,dx));bs.b.style.transition='none';bs.b.style.transform=`translateX(${bs.dx}px)`}});
+const bEnd=()=>{if(!bs)return;const {b,dx}=bs;bs=null;b.style.transition='';b.style.transform='';
+ if(dx<-80){const t=(S.tasks[selDay]||[]).find(x=>x.id===b.dataset.id);if(!t)return;if(t.done){toast('このタスクは完了しています');return}startFrom(t.cat,+t.min,t.id,selDay);go('timer')}};
+tlw.addEventListener('pointerup',bEnd);tlw.addEventListener('pointercancel',bEnd);
+
+go('home');
+}
+if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script>
+</body>
+</html>
